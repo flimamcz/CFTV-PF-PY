@@ -1,0 +1,86 @@
+# ============================================
+# 🎥 CFTV MATRIX - Git Ignore Básico
+# ============================================
+
+# ===== PYTHON =====
+# Ambiente virtual Python
+venv/
+.venv/
+env/
+ENV/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Dependências Python
+*.egg-info/
+build/
+dist/
+
+# Configurações locais
+.env
+.env.local
+*.local
+
+# ===== FRONTEND =====
+# Dependências Node
+node_modules/
+
+# Build/Compilação
+dist/
+build/
+*.bundle.js
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Arquivos de credenciais
+credentials.json
+secrets.json
+*.pem
+*.key
+*.cert
+
+# Banco de dados temporários
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache
+.cache/
+.parcel-cache
+
+# ===== PROJETO CFTV =====
+# Arquivos de configuração locais
+config_local.py
+settings_local.py
+
+# Logs da aplicação
+logs/
+*.log
+
+# Thumbnails/cache de imagens
+thumbnails/
+cache/
+frames/
+
+# Backup files
+*.bak
+*.backup
