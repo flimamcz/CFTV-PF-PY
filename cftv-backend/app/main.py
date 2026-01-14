@@ -19,9 +19,9 @@ print("=" * 70)
 # Configurações de performance
 CONFIG = {
     "target_fps": 25,           # Frames por segundo
-    "frame_width": 640,         # Largura do frame
-    "frame_height": 360,        # Altura do frame (16:9)
-    "jpeg_quality": 50,         # Qualidade JPEG (1-100)
+    "frame_width": 270,         # Largura do frame
+    "frame_height": 80,        # Altura do frame (16:9)
+    "jpeg_quality": 20,         # Qualidade JPEG (1-100)
     "buffer_size": 1,           # Buffer de captura
     "max_clients_per_cam": 10,  # Máximo de clientes por câmera
     "connection_timeout": 30,   # Timeout em segundos
