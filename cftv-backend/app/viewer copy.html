@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CFTV VAST MATRIX | Monitoramento Inteligente</title>
+    <style>
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #00adb5;
+            --primary-dark: #008a91;
+            --secondary: #393e46;
+            --dark: #0a0a0f;
+            --darker: #050509;
+            --light: #eeeeee;
+            --success: #00ff88;
+            --danger: #ff4757;
+            --warning: #ffa500;
+            --grid-gap: 2px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--darker);
+            color: var(--light);
+            height: 100vh;
+            overflow: hidden;
+            font-size: 13px;
+        }
+
+        /* ===== LAYOUT PRINCIPAL ===== */
+        .app-container {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            height: 100vh;
+            gap: 1px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* ===== HEADER MINIMALISTA ===== */
+        .header {
+            background: rgba(10, 10, 15, 0.95);
+            padding: 12px 20px;
+            border-bottom: 1px solid rgba(0, 173, 181, 0.1);
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 20px;
+            color: var(--primary);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .logo-text {
+            font-size: 16px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--primary), #00ffaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 1px;
+        }
+
+        /* ===== CONTROLES DE GRID ===== */
+        .grid-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .grid-label {
+            font-size: 12px;
+            color: #8f9ba8;
+            font-weight: 500;
+        }
+
+        .grid-selector {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+        .grid-btn {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            color: var(--light);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .grid-btn:hover {
+            background: rgba(0, 173, 181, 0.2);
+            border-color: var(--primary);
+        }
+
+        .grid-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 173, 181, 0.3);
+        }
+
+        /* ===== STATUS INDICATOR ===== */
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .status-dot.connecting {
+            background: var(--warning);
+            box-shadow: 0 0 10px var(--warning);
+            animation: pulse 1s infinite;
+        }
+
+        .status-dot.disconnected {
+            background: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+        }
+
+        .status-text {
+            font-size: 12px;
+            font-weight: 500;
+            color: #8f9ba8;
+        }
+
+        .stats-badge {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--light);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* ===== MATRIX GRID CONTAINER ===== */
+        .matrix-container {
+            position: relative;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, rgba(0, 173, 181, 0.03) 1px, transparent 1px),
+                linear-gradient(0deg, rgba(0, 173, 181, 0.03) 1px, transparent 1px);
+            background-size: var(--cell-width) var(--cell-height);
+            z-index: 1;
+        }
+
+        .grid-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+        }
+
+        /* ===== GRIDS DINÂMICOS E HÍBRIDOS ===== */
+        .cameras-grid {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            gap: 1px;
+            background: rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        /* Grids Simétricos */
+        .grid-1x1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        .grid-2x2 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+        .grid-3x3 { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
+        .grid-4x4 { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); }
+        .grid-5x5 { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); }
+        .grid-6x6 { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); }
+        .grid-7x7 { grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); }
+        .grid-8x8 { grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); }
+
+        /* ===== GRIDS HÍBRIDOS ===== */
+        
+        /* 1+5 Layout: 1 grande + 5 pequenas */
+        .grid-1plus5 {
+            grid-template-columns: 2fr 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            grid-template-areas:
+                "main small1 small2"
+                "main small3 small4"
+                "main small5 .";
+        }
+        
+        .cell-main { grid-area: main; }
+        .cell-small1 { grid-area: small1; }
+        .cell-small2 { grid-area: small2; }
+        .cell-small3 { grid-area: small3; }
+        .cell-small4 { grid-area: small4; }
+        .cell-small5 { grid-area: small5; }
+
+        /* 2+5 Layout: 2 grandes + 5 pequenas */
+        .grid-2plus5 {
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            grid-template-areas:
+                "main1 main2 small1"
+                "main1 main2 small2"
+                "small3 small4 small5";
+        }
+        
+        .cell-main1 { grid-area: main1; }
+        .cell-main2 { grid-area: main2; }
+
+        /* 2+4 Layout: 2 grandes + 4 pequenas */
+        .grid-2plus4 {
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            grid-template-areas:
+                "main1 main2 small1"
+                "main1 main2 small2"
+                "small3 small4 .";
+        }
+
+        /* 1+3 Layout: 1 grande + 3 pequenas */
+        .grid-1plus3 {
+            grid-template-columns: 2fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            grid-template-areas:
+                "main small1"
+                "main small2"
+                "main small3";
+        }
+
+        /* 3+3 Layout: 3 grandes + 3 pequenas */
+        .grid-3plus3 {
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            grid-template-areas:
+                "main1 main2 main3"
+                "small1 small2 small3";
+        }
+
+        /* ===== CÉLULAS DA MATRIZ ===== */
+        .matrix-cell {
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: var(--transition);
+        }
+
+        .matrix-cell:hover {
+            border-color: rgba(0, 173, 181, 0.3);
+            z-index: 10;
+        }
+
+        .matrix-cell.active {
+            border-color: rgba(0, 173, 181, 0.5);
+        }
+
+        .cell-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 6px 8px;
+            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .cell-number {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--primary);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 1px 6px;
+            border-radius: 3px;
+        }
+
+        .cell-name {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--light);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            max-width: 70%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* ===== VIDEO CONTAINER OTIMIZADO ===== */
+        .video-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #111; /* Cinza escuro para bordas menos visíveis */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .video-container img {
+            /* Centraliza e escala mantendo proporção */
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            image-rendering: crisp-edges;
+            
+            /* Centralização perfeita */
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .video-placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0a0a0f 0%, #050509 100%);
+            color: #4a5568;
+            z-index: 2;
+        }
+
+        .video-placeholder-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+            opacity: 0.3;
+        }
+
+        .video-placeholder-text {
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.3;
+        }
+
+        .cell-fps {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--success);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 1px 4px;
+            border-radius: 2px;
+            z-index: 3;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* ===== TOAST NOTIFICATIONS ===== */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            transform: translateX(100px);
+            background: rgba(10, 10, 15, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 10px 16px;
+            border-radius: 6px;
+            border-left: 3px solid var(--primary);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            opacity: 0;
+            transition: var(--transition);
+            max-width: 300px;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-left-color: var(--success);
+        }
+
+        .toast.error {
+            border-left-color: var(--danger);
+        }
+
+        .toast.info {
+            border-left-color: var(--primary);
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-dark);
+        }
+
+        /* ===== RESPONSIVIDADE ===== */
+        @media (max-width: 1200px) {
+            .header {
+                grid-template-columns: 1fr auto;
+                grid-template-rows: auto auto;
+            }
+
+            .logo {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            .grid-controls {
+                grid-column: 1;
+                grid-row: 2;
+                margin-top: 8px;
+            }
+
+            .status-indicator {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 10px 12px;
+            }
+
+            .grid-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 10px;
+            }
+
+            /* Ajustar grids híbridos para mobile */
+            .grid-1plus5,
+            .grid-2plus5,
+            .grid-2plus4,
+            .grid-1plus3,
+            .grid-3plus3 {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(6, 1fr);
+                grid-template-areas: 
+                    "main"
+                    "small1"
+                    "small2"
+                    "small3"
+                    "small4"
+                    "small5";
+            }
+            
+            .cell-main,
+            .cell-main1,
+            .cell-main2,
+            .cell-main3 {
+                grid-area: main;
+            }
+            
+            .cell-small1,
+            .cell-small2,
+            .cell-small3,
+            .cell-small4,
+            .cell-small5 {
+                grid-area: auto;
+            }
+        }
+
+        /* ===== LOADING ===== */
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ===== DATA STREAM EFFECT ===== */
+        .data-stream {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            opacity: 0;
+            z-index: 5;
+        }
+
+        .data-stream.active {
+            animation: streamFlow 2s ease-out;
+        }
+
+        @keyframes streamFlow {
+            0% {
+                opacity: 0;
+                transform: translateX(-100%);
+            }
+            50% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- HEADER MINIMALISTA -->
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon">⚡</div>
+                <div class="logo-text">VAST MATRIX</div>
+            </div>
+
+            <!-- CONTROLES DE GRID -->
+            <div class="grid-controls">
+                <div class="grid-label">GRID:</div>
+                <div class="grid-selector">
+                    <button class="grid-btn" data-grid="1x1">1</button>
+                    <button class="grid-btn" data-grid="2x2">4</button>
+                    <button class="grid-btn" data-grid="3x3">9</button>
+                    <button class="grid-btn" data-grid="4x4">16</button>
+                    <button class="grid-btn" data-grid="5x5">25</button>
+                    <button class="grid-btn" data-grid="6x6">36</button>
+                    <button class="grid-btn" data-grid="7x7">49</button>
+                    <button class="grid-btn active" data-grid="8x8">64</button>
+                    <!-- NOVOS BOTÕES PARA GRIDS HÍBRIDOS -->
+                    <button class="grid-btn" data-grid="1plus5">1+5</button>
+                    <button class="grid-btn" data-grid="2plus5">2+5</button>
+                    <button class="grid-btn" data-grid="2plus4">2+4</button>
+                    <button class="grid-btn" data-grid="1plus3">1+3</button>
+                    <button class="grid-btn" data-grid="3plus3">3+3</button>
+                </div>
+            </div>
+
+            <!-- STATUS INDICATOR -->
+            <div class="status-indicator">
+                <div class="status-dot disconnected" id="statusDot"></div>
+                <div class="status-text" id="statusText">INICIANDO...</div>
+                <div class="stats-badge" id="activeCams">0/0</div>
+            </div>
+        </div>
+
+        <!-- MATRIX CONTAINER -->
+        <div class="matrix-container">
+            <div class="grid-overlay"></div>
+            <div class="grid-wrapper">
+                <div class="cameras-grid grid-8x8" id="camerasGrid">
+                    <!-- Gerado dinamicamente -->
+                </div>
+            </div>
+        </div>
+
+        <!-- NOTIFICAÇÕES -->
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        class VastMatrix {
+            constructor() {
+                this.ws = null;
+                this.cameras = {};
+                this.currentGrid = '8x8';
+                this.stats = {
+                    totalFrames: 0,
+                    fps: 0,
+                    frameCount: 0,
+                    lastFPSTime: 0,
+                    pingStart: 0,
+                    latency: 0,
+                    activeCameras: 0,
+                    totalCameras: 0
+                };
+
+                // Configuração FIXA como fallback - seu array de 8 câmeras
+                this.config = {
+                    cameras: [
+                        { id: 'cam1', name: 'INTELBRAS 01', number: 1, priority: 1 },
+                        { id: 'cam2', name: 'INTELBRAS 02', number: 2, priority: 1 },
+                        { id: 'cam3', name: 'INTELBRAS 03', number: 3, priority: 1 },
+                        { id: 'cam4', name: 'INTELBRAS 04', number: 4, priority: 2 },
+                        { id: 'cam5', name: 'INTELBRAS 05', number: 5, priority: 2 },
+                        { id: 'cam6', name: 'INTELBRAS 06', number: 6, priority: 2 },
+                        { id: 'cam7', name: 'INTELBRAS 07', number: 7, priority: 2 },
+                        { id: 'cam8', name: 'INTELBRAS 08', number: 8, priority: 2 },
+                        { id: 'cam9', name: 'INTELBRAS 09', number: 9, priority: 2 },
+                        { id: 'cam10', name: 'INTELBRAS 10', number: 10, priority: 2 },
+                    ],
+                    autoStart: true,
+                    maxGridSize: 64
+                };
+
+                this.init();
+            }
+
+            init() {
+                this.initElements();
+                this.initEventListeners();
+                this.createMatrixGrid();
+                this.connectToServer();
+                this.startStatsUpdate();
+            }
+
+            initElements() {
+                this.statusDot = document.getElementById('statusDot');
+                this.statusText = document.getElementById('statusText');
+                this.activeCams = document.getElementById('activeCams');
+                this.camerasGrid = document.getElementById('camerasGrid');
+                this.toast = document.getElementById('toast');
+                this.gridBtns = document.querySelectorAll('.grid-btn');
+            }
+
+            initEventListeners() {
+                this.gridBtns.forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const grid = e.target.dataset.grid;
+                        this.changeGrid(grid);
+                    });
+                });
+
+                setInterval(() => {
+                    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+                        this.connectToServer();
+                    }
+                }, 5000);
+            }
+
+            createMatrixGrid() {
+                this.camerasGrid.innerHTML = '';
+                const gridType = this.currentGrid;
+                
+                if (gridType.includes('plus')) {
+                    this.createHybridGrid(gridType);
+                } else {
+                    this.createRegularGrid(gridType);
+                }
+
+                this.updateGridOverlay();
+                this.mapCamerasToCells();
+            }
+
+            createRegularGrid(gridType) {
+                const [rows, cols] = gridType.split('x').map(Number);
+                const totalCells = rows * cols;
+
+                for (let i = 0; i < totalCells; i++) {
+                    const cell = this.createMatrixCell(i + 1);
+                    this.camerasGrid.appendChild(cell);
+                }
+            }
+
+            createHybridGrid(gridType) {
+                switch(gridType) {
+                    case '1plus5':
+                        this.create1plus5Grid();
+                        break;
+                    case '2plus5':
+                        this.create2plus5Grid();
+                        break;
+                    case '2plus4':
+                        this.create2plus4Grid();
+                        break;
+                    case '1plus3':
+                        this.create1plus3Grid();
+                        break;
+                    case '3plus3':
+                        this.create3plus3Grid();
+                        break;
+                    default:
+                        this.createRegularGrid('3x3');
+                }
+            }
+
+            create1plus5Grid() {
+                const cells = [
+                    { number: 1, className: 'matrix-cell cell-main' },
+                    { number: 2, className: 'matrix-cell cell-small1' },
+                    { number: 3, className: 'matrix-cell cell-small2' },
+                    { number: 4, className: 'matrix-cell cell-small3' },
+                    { number: 5, className: 'matrix-cell cell-small4' },
+                    { number: 6, className: 'matrix-cell cell-small5' }
+                ];
+                
+                cells.forEach(cellConfig => {
+                    const cell = this.createMatrixCell(cellConfig.number);
+                    cell.className = cellConfig.className;
+                    this.camerasGrid.appendChild(cell);
+                });
+            }
+
+            create2plus5Grid() {
+                const cells = [
+                    { number: 1, className: 'matrix-cell cell-main1' },
+                    { number: 2, className: 'matrix-cell cell-main2' },
+                    { number: 3, className: 'matrix-cell cell-small1' },
+                    { number: 4, className: 'matrix-cell cell-small2' },
+                    { number: 5, className: 'matrix-cell cell-small3' },
+                    { number: 6, className: 'matrix-cell cell-small4' },
+                    { number: 7, className: 'matrix-cell cell-small5' }
+                ];
+                
+                cells.forEach(cellConfig => {
+                    const cell = this.createMatrixCell(cellConfig.number);
+                    cell.className = cellConfig.className;
+                    this.camerasGrid.appendChild(cell);
+                });
+            }
+
+            create2plus4Grid() {
+                const cells = [
+                    { number: 1, className: 'matrix-cell cell-main1' },
+                    { number: 2, className: 'matrix-cell cell-main2' },
+                    { number: 3, className: 'matrix-cell cell-small1' },
+                    { number: 4, className: 'matrix-cell cell-small2' },
+                    { number: 5, className: 'matrix-cell cell-small3' },
+                    { number: 6, className: 'matrix-cell cell-small4' }
+                ];
+                
+                cells.forEach(cellConfig => {
+                    const cell = this.createMatrixCell(cellConfig.number);
+                    cell.className = cellConfig.className;
+                    this.camerasGrid.appendChild(cell);
+                });
+            }
+
+            create1plus3Grid() {
+                const cells = [
+                    { number: 1, className: 'matrix-cell cell-main' },
+                    { number: 2, className: 'matrix-cell cell-small1' },
+                    { number: 3, className: 'matrix-cell cell-small2' },
+                    { number: 4, className: 'matrix-cell cell-small3' }
+                ];
+                
+                cells.forEach(cellConfig => {
+                    const cell = this.createMatrixCell(cellConfig.number);
+                    cell.className = cellConfig.className;
+                    this.camerasGrid.appendChild(cell);
+                });
+            }
+
+            create3plus3Grid() {
+                const cells = [
+                    { number: 1, className: 'matrix-cell cell-main1' },
+                    { number: 2, className: 'matrix-cell cell-main2' },
+                    { number: 3, className: 'matrix-cell cell-main3' },
+                    { number: 4, className: 'matrix-cell cell-small1' },
+                    { number: 5, className: 'matrix-cell cell-small2' },
+                    { number: 6, className: 'matrix-cell cell-small3' }
+                ];
+                
+                cells.forEach(cellConfig => {
+                    const cell = this.createMatrixCell(cellConfig.number);
+                    cell.className = cellConfig.className;
+                    this.camerasGrid.appendChild(cell);
+                });
+            }
+
+            createMatrixCell(number) {
+                const cell = document.createElement('div');
+                cell.className = 'matrix-cell';
+                cell.dataset.cell = number;
+
+                cell.innerHTML = `
+                    <div class="cell-header">
+                        <div class="cell-number">${number}</div>
+                        <div class="cell-name" id="cell-name-${number}">-- AGUARDANDO --</div>
+                    </div>
+                    <div class="video-container">
+                        <img id="frame-${number}" src="" alt="Cell ${number}" style="display: none;">
+                        <div class="video-placeholder" id="placeholder-${number}">
+                            <div class="video-placeholder-icon">📡</div>
+                            <div class="video-placeholder-text">CÉLULA ${number}<br><small>AGUARDANDO</small></div>
+                        </div>
+                    </div>
+                    <div class="cell-fps" id="fps-${number}">0 FPS</div>
+                `;
+
+                return cell;
+            }
+
+            updateGridOverlay() {
+                const gridType = this.currentGrid;
+                
+                if (gridType.includes('plus')) {
+                    const container = document.querySelector('.matrix-container');
+                    container.style.setProperty('--cell-width', '0%');
+                    container.style.setProperty('--cell-height', '0%');
+                } else {
+                    const [rows, cols] = gridType.split('x').map(Number);
+                    const container = document.querySelector('.matrix-container');
+                    const cellWidth = 100 / cols;
+                    const cellHeight = 100 / rows;
+
+                    container.style.setProperty('--cell-width', `${cellWidth}%`);
+                    container.style.setProperty('--cell-height', `${cellHeight}%`);
+                }
+            }
+
+            mapCamerasToCells() {
+                this.cameras = {};
+
+                // Mapear todas as 8 câmeras
+                this.config.cameras.forEach((cam, index) => {
+                    const cellNumber = index + 1;
+                    const cell = document.querySelector(`[data-cell="${cellNumber}"]`);
+                    
+                    if (cell) {
+                        this.cameras[cam.id] = {
+                            ...cam,
+                            cellNumber: cellNumber,
+                            subscribed: false,
+                            frameCount: 0,
+                            fps: 0,
+                            lastFrameTime: 0,
+                            imgElement: document.getElementById(`frame-${cellNumber}`),
+                            placeholder: document.getElementById(`placeholder-${cellNumber}`),
+                            nameElement: document.getElementById(`cell-name-${cellNumber}`),
+                            fpsElement: document.getElementById(`fps-${cellNumber}`)
+                        };
+
+                        // Atualizar nome da célula
+                        if (this.cameras[cam.id].nameElement) {
+                            this.cameras[cam.id].nameElement.textContent = cam.name;
+                        }
+
+                        // Marcar célula como ativa
+                        cell.classList.add('active');
+                        
+                        console.log(`✅ ${cam.name} mapeada para célula ${cellNumber}`);
+                    }
+                });
+
+                this.updateActiveCamerasCount();
+            }
+
+            async connectToServer() {
+                if (this.ws && (this.ws.readyState === WebSocket.CONNECTING ||
+                        this.ws.readyState === WebSocket.OPEN)) {
+                    return;
+                }
+
+                this.setConnectionStatus('connecting');
+                console.log('🔌 Tentando conectar ao servidor WebSocket...');
+
+                try {
+                    this.ws = new WebSocket('ws://localhost:9001');
+
+                    this.ws.onopen = () => {
+                        console.log('✅ Conectado ao servidor CFTV');
+                        this.setConnectionStatus('connected');
+                        this.showToast('⚡ MATRIX CONECTADA', 'success');
+                        
+                        // Usar configuração fixa (fallback)
+                        console.log('📹 Usando configuração local de 8 câmeras');
+                        this.stats.totalCameras = 8;
+                        this.updateActiveCamerasCount();
+                        
+                        // Iniciar todas as câmeras automaticamente
+                        setTimeout(() => {
+                            this.startAllCameras();
+                        }, 1000);
+                        
+                        this.startPingInterval();
+                    };
+
+                    this.ws.onmessage = (event) => {
+                        try {
+                            const data = JSON.parse(event.data);
+                            console.log('📥 Mensagem do servidor:', data.type || data.t || 'unknown');
+                            this.handleMessage(data);
+                        } catch (error) {
+                            console.error('❌ Erro ao processar mensagem:', error);
+                        }
+                    };
+
+                    this.ws.onerror = (error) => {
+                        console.error('❌ Erro WebSocket:', error);
+                        this.setConnectionStatus('error');
+                        this.showToast('❌ ERRO DE CONEXÃO', 'error');
+                    };
+
+                    this.ws.onclose = () => {
+                        console.log('🔌 Desconectado do servidor');
+                        this.setConnectionStatus('disconnected');
+                        this.resetAllCameras();
+                    };
+
+                } catch (error) {
+                    console.error('❌ Erro ao conectar:', error);
+                    this.setConnectionStatus('error');
+                    this.showToast('❌ FALHA NA CONEXÃO', 'error');
+                }
+            }
+
+            handleMessage(data) {
+                const type = data.type || data.t || 'unknown';
+                
+                switch (type) {
+                    case 'welcome':
+                    case 'w':
+                        console.log('✅ Servidor:', data.message || data.m);
+                        break;
+
+                    case 'subscribed':
+                    case 'sub':
+                    case 's':
+                        const cameraId = data.cameraId || data.c;
+                        this.handleCameraSubscribed({ cameraId: cameraId });
+                        break;
+
+                    case 'frame':
+                    case 'f':
+                        this.handleFrame(data);
+                        break;
+
+                    case 'pong':
+                        this.stats.latency = Date.now() - this.stats.pingStart;
+                        break;
+
+                    case 'cameras_list':
+                    case 'cameras_config':
+                        console.log('📹 Lista de câmeras recebida do servidor');
+                        if (data.cameras) {
+                            this.handleCamerasList(data.cameras);
+                        }
+                        break;
+
+                    case 'error':
+                        console.error('❌ Erro do servidor:', data.message || data.m);
+                        this.showToast(`❌ ${data.message || data.m}`, 'error');
+                        break;
+
+                    default:
+                        console.log('📝 Mensagem não tratada:', data);
+                        break;
+                }
+            }
+
+            handleCameraSubscribed(data) {
+                const cam = this.cameras[data.cameraId];
+                if (cam) {
+                    cam.subscribed = true;
+                    
+                    // Atualizar UI
+                    const placeholder = document.getElementById(`placeholder-${cam.cellNumber}`);
+                    const imgElement = document.getElementById(`frame-${cam.cellNumber}`);
+                    
+                    if (placeholder) placeholder.style.display = 'none';
+                    if (imgElement) imgElement.style.display = 'block';
+                    
+                    // Efeito visual
+                    this.triggerDataStream(cam.cellNumber);
+                    
+                    // Atualizar contadores
+                    this.updateActiveCamerasCount();
+                    
+                    console.log(`✅ ${cam.name} inscrita com sucesso`);
+                    this.showToast(`📹 ${cam.name} ATIVA`, 'success');
+                } else {
+                    console.warn(`❌ Câmera não encontrada: ${data.cameraId}`);
+                }
+            }
+
+            handleFrame(data) {
+                const cameraId = data.cameraId || data.c;
+                const frame = data.frame || data.f;
+                
+                if (!frame || !cameraId) return;
+
+                const cam = this.cameras[cameraId];
+                if (!cam || !cam.subscribed) return;
+
+                // Atualizar imagem
+                const imgElement = document.getElementById(`frame-${cam.cellNumber}`);
+                if (imgElement) {
+                    imgElement.src = 'data:image/jpeg;base64,' + frame;
+                }
+
+                // Atualizar estatísticas
+                this.stats.totalFrames++;
+                cam.frameCount++;
+
+                // Calcular FPS
+                const now = Date.now();
+                if (now - cam.lastFrameTime >= 1000) {
+                    cam.fps = cam.frameCount;
+                    cam.frameCount = 0;
+                    cam.lastFrameTime = now;
+                    
+                    const fpsElement = document.getElementById(`fps-${cam.cellNumber}`);
+                    if (fpsElement) {
+                        fpsElement.textContent = `${cam.fps} FPS`;
+                    }
+                }
+
+                this.updateTotalFPS();
+            }
+
+            startAllCameras() {
+                if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+                    console.log('⏳ Aguardando conexão para iniciar câmeras...');
+                    setTimeout(() => this.startAllCameras(), 1000);
+                    return;
+                }
+
+                console.log('🚀 Iniciando streaming de todas as 8 câmeras...');
+
+                // Inscrever em todas as 8 câmeras
+                this.config.cameras.forEach((cam, index) => {
+                    setTimeout(() => {
+                        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                            console.log(`📡 Inscrevendo na câmera: ${cam.id} (${cam.name})`);
+                            this.ws.send(JSON.stringify({
+                                action: 'subscribe',
+                                cameraId: cam.id
+                            }));
+                        }
+                    }, index * 300); // Delay escalonado
+                });
+            }
+
+            resetAllCameras() {
+                Object.values(this.cameras).forEach(cam => {
+                    const placeholder = document.getElementById(`placeholder-${cam.cellNumber}`);
+                    const imgElement = document.getElementById(`frame-${cam.cellNumber}`);
+                    const fpsElement = document.getElementById(`fps-${cam.cellNumber}`);
+                    
+                    if (placeholder) placeholder.style.display = 'flex';
+                    if (imgElement) imgElement.style.display = 'none';
+                    if (fpsElement) fpsElement.textContent = '0 FPS';
+                    cam.subscribed = false;
+                });
+                this.updateActiveCamerasCount();
+            }
+
+            changeGrid(grid) {
+                this.gridBtns.forEach(btn => {
+                    btn.classList.remove('active');
+                    if (btn.dataset.grid === grid) {
+                        btn.classList.add('active');
+                    }
+                });
+
+                this.currentGrid = grid;
+                this.camerasGrid.className = `cameras-grid grid-${grid}`;
+                this.createMatrixGrid();
+
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    setTimeout(() => this.startAllCameras(), 500);
+                }
+
+                this.showToast(`🔲 GRID ${grid.toUpperCase()}`, 'info');
+            }
+
+            updateTotalFPS() {
+                const now = Date.now();
+
+                if (!this.stats.lastFPSTime) {
+                    this.stats.lastFPSTime = now;
+                    this.stats.frameCount = 0;
+                }
+
+                this.stats.frameCount++;
+
+                if (now - this.stats.lastFPSTime >= 1000) {
+                    this.stats.fps = this.stats.frameCount;
+                    this.stats.frameCount = 0;
+                    this.stats.lastFPSTime = now;
+                }
+            }
+
+            updateActiveCamerasCount() {
+                const activeCount = Object.values(this.cameras).filter(cam => cam.subscribed).length;
+                this.stats.activeCameras = activeCount;
+                const total = this.config.cameras.length;
+                this.activeCams.textContent = `${activeCount}/${total}`;
+                
+                console.log(`📊 Câmeras ativas: ${activeCount}/${total}`);
+            }
+
+            startPingInterval() {
+                setInterval(() => {
+                    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                        this.stats.pingStart = Date.now();
+                        this.ws.send(JSON.stringify({
+                            action: 'ping'
+                        }));
+                    }
+                }, 5000);
+            }
+
+            startStatsUpdate() {
+                setInterval(() => {
+                    this.updateActiveCamerasCount();
+                }, 1000);
+            }
+
+            setConnectionStatus(status) {
+                this.statusDot.className = 'status-dot ' + status;
+
+                const statusTexts = {
+                    'connected': '⚡ CONECTADO',
+                    'connecting': '🔄 CONECTANDO...',
+                    'disconnected': '🔌 DESCONECTADO',
+                    'error': '❌ ERRO'
+                };
+
+                this.statusText.textContent = statusTexts[status] || 'DESCONHECIDO';
+            }
+
+            triggerDataStream(cellNumber) {
+                const cell = document.querySelector(`[data-cell="${cellNumber}"]`);
+                if (!cell) return;
+
+                const stream = document.createElement('div');
+                stream.className = 'data-stream active';
+                cell.appendChild(stream);
+
+                setTimeout(() => {
+                    stream.remove();
+                }, 2000);
+            }
+
+            showToast(message, type = 'info') {
+                this.toast.textContent = message;
+                this.toast.className = `toast ${type}`;
+                this.toast.classList.add('show');
+
+                setTimeout(() => {
+                    this.toast.classList.remove('show');
+                }, 3000);
+            }
+        }
+
+        // Inicializar quando a página carregar
+        window.addEventListener('DOMContentLoaded', () => {
+            const matrix = new VastMatrix();
+            window.vastMatrix = matrix;
+
+            console.log('⚡ VAST MATRIX inicializado!');
+            console.log('Grids disponíveis:');
+            console.log('- Simétricos: 1x1, 2x2, 3x3, 4x4, 5x5, 6x6, 7x7, 8x8');
+            console.log('- Híbridos: 1+5, 2+5, 2+4, 1+3, 3+3');
+            console.log('Configuração: 8 câmeras fixas');
+            console.log('Conectando ao servidor...');
+        });
+    </script>
+</body>
+
+</html>
