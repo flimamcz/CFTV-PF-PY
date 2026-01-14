@@ -1,5 +1,6 @@
 
 import asyncio
+import os
 import json
 import cv2
 import numpy as np
@@ -141,7 +142,8 @@ class CameraStream:
         try:
             # Configurações otimizadas para RTSP
             
-            
+            os.environ['OPENCV_FFMPEG_READ_ATTEMPTS'] = '100'
+            os.environ['OPENCV_FFMPEG_READ_TIMEOUT'] = '60000'  # 60 segundos
             self.cap = cv2.VideoCapture(self.rtsp_url)
             
             # Tentar usar backend FFMPEG se disponível

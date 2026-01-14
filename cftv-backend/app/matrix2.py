@@ -1,184 +1,161 @@
-import asyncio, json, base64, threading, time, io, sys
+import asyncio
+import threading
+import json
+import logging
+import base64
+import io
 import tkinter as tk
-from tkinter import ttk
 from PIL import Image, ImageTk
 import websockets
 
-WS_URL = "ws://127.0.0.1:9001"   # ⚠️ force localhost
+# ================= CONFIG =================
+WS_URL = "ws://localhost:9001"
+MAX_CAMERAS = 64
+CAMERA_IDS = [f"cam{i+1}" for i in range(MAX_CAMERAS)]
+# =========================================
 
-CAMERAS = [
-    {"id": "cam1", "name": "INTELBRAS 01"},
-    {"id": "cam2", "name": "INTELBRAS 02"},
-    {"id": "cam3", "name": "INTELBRAS 03"},
-    {"id": "cam4", "name": "INTELBRAS 04"},
-]
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
 
-def log(msg):
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}")
-    sys.stdout.flush()
-
-class Cell:
-    def __init__(self, parent, index):
-        self.index = index
-        self.camera = None
-        self.last_time = 0
-
-        self.frame = tk.Frame(parent, bg="black", bd=1)
-        self.label = tk.Label(self.frame, bg="black")
-        self.label.pack(fill="both", expand=True)
-
-        self.info = tk.Label(
-            self.frame,
-            text="AGUARDANDO",
-            fg="#00ff88",
-            bg="black",
-            anchor="nw",
-            font=("Consolas", 9)
-        )
-        self.info.place(x=5, y=5)
-
-    def update(self, img, fps):
-        self.label.configure(image=img)
-        self.label.image = img
-        self.info.configure(text=f"{self.camera['name']}\n{fps} FPS")
-
-class VASTMatrixTK:
+class VastMatrixTk:
     def __init__(self, root):
         self.root = root
-        self.root.title("VAST MATRIX TK - DEBUG")
-        self.root.geometry("1200x800")
+        self.root.title("VAST Matrix - Tkinter")
+        self.root.geometry("1280x800")
+        self.root.configure(bg="black")
 
-        self.loop = asyncio.new_event_loop()
-        self.ws = None
+        self.grid_size = 2
+        self.labels = []
+        self.last_images = {}
 
-        self.cells = []
-        self.camera_map = {}
+        self._build_ui()
+        self._init_grid()
+        self._start_ws()
 
-        self.build_ui()
-
-        log("Iniciando thread asyncio")
-        threading.Thread(target=self.start_async, daemon=True).start()
-
-    def build_ui(self):
-        top = ttk.Frame(self.root)
+    # ---------------- UI ----------------
+    def _build_ui(self):
+        top = tk.Frame(self.root, bg="#111")
         top.pack(fill="x")
 
-        ttk.Label(top, text="GRID").pack(side="left")
-        self.grid_sel = ttk.Combobox(
-            top, values=[f"{i}x{i}" for i in range(1, 9)],
-            width=5, state="readonly"
-        )
-        self.grid_sel.set("2x2")
-        self.grid_sel.pack(side="left", padx=5)
-        self.grid_sel.bind("<<ComboboxSelected>>", self.change_grid)
+        for n in range(1, 9):
+            tk.Button(
+                top,
+                text=f"{n}x{n}",
+                width=5,
+                command=lambda x=n: self.set_grid(x)
+            ).pack(side="left", padx=2, pady=2)
 
-        self.matrix = tk.Frame(self.root, bg="black")
-        self.matrix.pack(fill="both", expand=True)
+        self.grid_frame = tk.Frame(self.root, bg="black")
+        self.grid_frame.pack(fill="both", expand=True)
 
-        self.create_grid(2)
-
-    def create_grid(self, size):
-        log(f"Criando grid {size}x{size}")
-
-        for c in self.cells:
-            c.frame.destroy()
-
-        self.cells.clear()
-        self.camera_map.clear()
-
-        for r in range(size):
-            self.matrix.rowconfigure(r, weight=1)
-            for c in range(size):
-                self.matrix.columnconfigure(c, weight=1)
-                idx = len(self.cells)
-                cell = Cell(self.matrix, idx)
-                cell.frame.grid(row=r, column=c, sticky="nsew")
-                self.cells.append(cell)
-
-        for i, cam in enumerate(CAMERAS):
-            if i < len(self.cells):
-                self.cells[i].camera = cam
-                self.camera_map[cam["id"]] = self.cells[i]
-                log(f"Mapeado {cam['id']} → célula {i}")
-
-    def change_grid(self, _):
-        size = int(self.grid_sel.get().split("x")[0])
-        self.create_grid(size)
-        self.start_all_cameras()
-
-    def start_async(self):
-        asyncio.set_event_loop(self.loop)
-        self.loop.run_until_complete(self.connect())
-
-    async def connect(self):
-        log("Conectando WebSocket...")
-        try:
-            self.ws = await websockets.connect(
-                WS_URL,
-                max_size=None
+    def _init_grid(self):
+        for i in range(MAX_CAMERAS):
+            lbl = tk.Label(
+                self.grid_frame,
+                bg="black",
+                fg="white",
+                text="Aguardando...",
+                compound="center"
             )
-            log("WebSocket CONECTADO")
+            self.labels.append(lbl)
 
-            self.start_all_cameras()
+        self._apply_grid()
 
-            async for msg in self.ws:
-                log(f"Mensagem recebida ({len(msg)} bytes)")
-                try:
-                    data = json.loads(msg)
-                except Exception as e:
-                    log(f"Erro JSON: {e}")
-                    continue
+    def _apply_grid(self):
+        for w in self.grid_frame.winfo_children():
+            w.grid_forget()
 
-                log(f"Tipo da mensagem: {data.get('type')}")
+        size = self.grid_size
+        for i in range(size * size):
+            r, c = divmod(i, size)
+            lbl = self.labels[i]
+            lbl.grid(row=r, column=c, sticky="nsew", padx=1, pady=1)
 
-                if data.get("type") == "frame":
-                    self.handle_frame(data)
+        for i in range(size):
+            self.grid_frame.rowconfigure(i, weight=1)
+            self.grid_frame.columnconfigure(i, weight=1)
+
+        logging.info(f"🔲 Grid {size}x{size}")
+
+    def set_grid(self, size):
+        self.grid_size = size
+        self.root.after(0, self._apply_grid)
+
+    # ---------------- WS ----------------
+    def _start_ws(self):
+        threading.Thread(
+            target=lambda: asyncio.run(self._ws_loop()),
+            daemon=True
+        ).start()
+
+    async def _ws_loop(self):
+        while True:
+            try:
+                logging.info("🔌 Conectando WS...")
+                async with websockets.connect(
+                    WS_URL,
+                    ping_interval=20,
+                    ping_timeout=20,
+                    max_size=None
+                ) as ws:
+                    logging.info("✅ WS conectado")
+
+                    for cam in CAMERA_IDS:
+                        await ws.send(json.dumps({
+                            "action": "subscribe",
+                            "cameraId": cam
+                        }))
+                        logging.info(f"📡 subscribe {cam}")
+
+                    async for msg in ws:
+                        if isinstance(msg, str):
+                            self._handle_text(msg)
+
+            except Exception as e:
+                logging.error(f"WS erro: {e}")
+                await asyncio.sleep(2)
+
+    # ---------------- FRAME ----------------
+    def _handle_text(self, msg):
+        try:
+            data = json.loads(msg)
+
+            if "frame" not in data:
+                return
+
+            cam_id = data.get("cameraId", "unknown")
+            frame_b64 = data["frame"]
+
+            img_bytes = base64.b64decode(frame_b64)
+            img = Image.open(io.BytesIO(img_bytes))
+
+            self.root.after(0, self._render_frame, cam_id, img)
 
         except Exception as e:
-            log(f"ERRO WebSocket: {e}")
+            logging.error(f"Erro frame JSON: {e}")
 
-    def start_all_cameras(self):
-        if not self.ws:
-            log("WS ainda não conectado, não vou subscrever")
+    def _render_frame(self, cam_id, img):
+        size = self.grid_size
+        w = self.grid_frame.winfo_width() // size
+        h = self.grid_frame.winfo_height() // size
+        if w <= 0 or h <= 0:
             return
 
-        log("Enviando subscribe para câmeras")
-
-        for cam in CAMERAS:
-            msg = {
-                "action": "subscribe",
-                "cameraId": cam["id"]
-            }
-            log(f"→ subscribe {cam['id']}")
-            asyncio.run_coroutine_threadsafe(
-                self.ws.send(json.dumps(msg)),
-                self.loop
-            )
-            time.sleep(0.2)
-
-    def handle_frame(self, data):
-        cam_id = data.get("cameraId")
-        log(f"Frame recebido da câmera {cam_id}")
-
-        cell = self.camera_map.get(cam_id)
-        if not cell:
-            log(f"⚠️ Nenhuma célula mapeada para {cam_id}")
+        index = CAMERA_IDS.index(cam_id) if cam_id in CAMERA_IDS else 0
+        if index >= size * size:
             return
 
-        try:
-            img = Image.open(io.BytesIO(base64.b64decode(data["frame"])))
-            img = img.resize(
-                (cell.frame.winfo_width(), cell.frame.winfo_height()),
-                Image.BILINEAR
-            )
-            tk_img = ImageTk.PhotoImage(img)
+        img = img.resize((w, h))
+        tk_img = ImageTk.PhotoImage(img)
 
-            self.root.after(0, lambda: cell.update(tk_img, data.get("fps", 0)))
+        lbl = self.labels[index]
+        lbl.configure(image=tk_img, text="")
+        lbl.image = tk_img  # 🔴 manter referência
 
-        except Exception as e:
-            log(f"Erro ao renderizar frame: {e}")
-
+# ---------------- MAIN ----------------
 if __name__ == "__main__":
     root = tk.Tk()
-    VASTMatrixTK(root)
+    app = VastMatrixTk(root)
     root.mainloop()
